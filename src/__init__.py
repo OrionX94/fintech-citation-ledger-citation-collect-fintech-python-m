@@ -1,0 +1,1 @@
+"""Citation collection example package."""
