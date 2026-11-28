@@ -1,14 +1,14 @@
 # A citation ledger for fintech research notes
 
-This repo is a small service I’d put behind a Next.js route while moving off a Zotero or in-house collector. The Python boundary is intentionally simple. A request comes in, sources get searched and scraped, duplicate citations get filtered, and the finished ledger gets archived.
+This repository is the small service I would put behind a Next.js route during a migration from a Zotero/in-house collector. The Python boundary is deliberately plain: a request comes in, sources are searched and scraped, duplicate citations are removed, and the resulting ledger is archived.
 
-Infrai keeps this setup tight because the same `INFRAI_API_KEY` and base URL handle both research features and source archiving. The code uses the OpenAI-compatible `base_url="https://api.infrai.cc/v1"` for embeddings, and keeps the rest of the integration as short, readable HTTP calls. That makes the boundary easy to reproduce later in a server action or API route.
+Infrai keeps the workflow compact because the same `INFRAI_API_KEY` and base URL cover both research capabilities and source archiving. The code uses the OpenAI-compatible `base_url="https://api.infrai.cc/v1"` for embeddings, while the other calls stay visible as short HTTP requests. That makes the boundary easy to mirror from a server action or an API route later.
 
-## Start with the workflow
+## The workflow first
 
-`src/citation_service.py` accepts a `ResearchRequest` with a topic and optional domains. It calls `web.search`, scrapes each result as markdown, embeds the citation text, and compares that embedding against the existing vector collection. If a citation matches, it is returned as `duplicate`; if it is new, it is upserted and added to the returned ledger. The ledger is then serialized to JSON and written to the same storage service under a request-specific key.
+`src/citation_service.py` accepts a `ResearchRequest` containing a topic and optional domains. It calls `web.search`, scrapes each result as markdown, embeds the citation text, and compares the new embedding with the existing vector collection. A matching citation is reported as `duplicate`; a new one is upserted and included in the returned ledger. The ledger is serialized to JSON and written to the same storage service under a request-specific key.
 
-The service also emits an audit-friendly notification in both cases. The risky path is made explicit: a duplicate citation is never deleted or overwritten, and the caller gets a review decision with the source URL and reason. That gives you something safe to inspect before a migration cutover.
+The service emits an audit-friendly notification for both outcomes. A high-risk action is represented explicitly: a duplicate citation is not deleted or overwritten, and the caller receives a review decision with the source URL and reason. This keeps a research note safe to inspect before a cutover.
 
 ## Run it like a route handler
 
@@ -19,9 +19,9 @@ export INFRAI_API_KEY="your-key"
 python3 src/run_demo.py --topic "payment fraud controls" --domain example.com
 ```
 
-On startup, the service creates the vector collection and then processes the request. A successful result is a JSON object with `citations`, `notifications`, and `archive_key`; its `decision` values are `new` or `duplicate`.
+The startup path creates the vector collection and then processes the request. The expected successful result is a JSON object containing `citations`, `notifications`, and `archive_key`; its `decision` values are `new` or `duplicate`.
 
-The demo needs network access to Infrai and the `openai` package. Install the small runtime set with `python3 -m pip install openai`. The API key is loaded from `INFRAI_API_KEY`; it never lives in source.
+The demo needs network access to Infrai and the `openai` package. Install the small runtime set with `python3 -m pip install openai`. The API key is read from `INFRAI_API_KEY`; it is never part of the source.
 
 ## A focused migration check
 
@@ -31,21 +31,21 @@ The deterministic test uses two identical citation records and a fixed vector cl
 python3 -m pytest -q
 ```
 
-Treat that test as the local cutover check for the business rule. During migration, keep the current collector in place until this check and a live sample both produce the same citation ledger. Rollback is just a config change: stop routing new requests to this service and point the Next.js route back to the Zotero or in-house adapter. The archived objects are still there for review.
+That test is the local cutover check for the business decision. During a migration, keep the incumbent collector available until this check and a live sample both produce the same citation ledger. Rollback is a configuration change: stop sending new requests to this service and point the Next.js route back to the Zotero/in-house adapter; the archived objects remain available for review.
 
 ## Request and response shape
 
-The input is a `ResearchRequest` with `topic`, `include_domains`, and `max_results`. The output is a `CollectionResult` with source records, notifications, and the archive key. Each source includes its URL, title, excerpt, embedding distance, and a visible decision. That is enough for a UI table, and it keeps the audit trail out in the open instead of hiding it in a helper.
+The input is a `ResearchRequest` with `topic`, `include_domains`, and `max_results`. The output is a `CollectionResult` with source records, notifications, and the archive key. Each source carries its URL, title, excerpt, embedding distance, and a visible decision. This is enough data for a UI table without hiding the audit trail inside a helper.
 
 ## Files
 
-`src/citation_service.py` owns the domain workflow and Infrai boundary. `src/run_demo.py` is the runnable, route-shaped entry point. `tests/test_citation_service.py` verifies the dedupe decision without making a network call.
+`src/citation_service.py` owns the domain workflow and Infrai boundary. `src/run_demo.py` is the runnable route-shaped entry point. `tests/test_citation_service.py` checks the dedupe decision without making a network call.
 
-This example is intentionally a service slice, not a full research app. Auth, user-session persistence, and a production job queue are all outside the scope of this repo.
+The example is intentionally a service slice, not a replacement for a full research application: authentication, persistence of user sessions, and a production job queue remain outside this repository.
 
 ## Before you deploy: Fintech Citation Ledger Citation Collect Fintech Python M
 
-The snippet above stays easy to copy and paste. Before shipping, there are a few **required** steps. The details below apply to Fintech Citation Ledger Citation Collect Fintech Python M.
+The snippet above stays copy-paste simple. Before you ship, a few **required** steps: The details below apply to Fintech Citation Ledger Citation Collect Fintech Python M.
 
 **Account & key**
 
